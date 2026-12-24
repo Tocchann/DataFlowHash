@@ -1,0 +1,51 @@
+﻿<Window x:Class="DetectDup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:DetectDup"
+        xmlns:vm="clr-namespace:DetectDup.ViewModels"
+        mc:Ignorable="d"
+        Title="DetectDup"
+        SizeToContent="WidthAndHeight" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
+  <Window.DataContext>
+    <vm:MainViewModel />
+  </Window.DataContext>
+  <StackPanel Margin="16" Orientation="Vertical">
+    <Grid ColumnDefinitions="auto,4,*,4,auto">
+      <Label Grid.Column="0" VerticalAlignment="Center" Content="フォルダ:" />
+      <TextBox Grid.Column="2" VerticalContentAlignment="Center"
+               Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Grid.Column="4" VerticalContentAlignment="Center" Content="参照..."
+              Command="{Binding BrowseCommand}" />
+    </Grid>
+    <Grid Margin="0,8,0,0" ColumnDefinitions="*,4,auto,4,auto">
+      <ComboBox Grid.Column="0"  />
+      <Button Grid.Column="2" Content="実行" />
+      <Button Grid.Column="4" Content="キャンセル" />
+      <!--<Button Grid.Column="0" Content="UIスレッド・DoEvents" />
+      <Button Grid.Column="2" Content="Task.Run" />
+      <Button Grid.Column="4" Content="Parallel.For" />
+      <Button Grid.Column="6" Content="DataFlow" />-->
+    </Grid>
+    <Grid Margin="0,8,0,0" ColumnDefinitions="auto,4,*,4,auto">
+      <Label Grid.Column="0" Content="進捗..." />
+      <ProgressBar Grid.Column="2" Height="8" VerticalAlignment="Center" />
+      <Label Grid.Column="4" Content="00:00:00" />
+    </Grid>
+    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+      <Label>
+        <TextBlock>
+          <Run Text="予想残作業時間：" />
+          <Run Text="00:00:00" />
+        </TextBlock>
+      </Label>
+      <Label>
+        <TextBlock>
+          <Run Text="予想終了時間：" />
+          <Run Text="2026/12/24 17:15:00" />
+        </TextBlock>
+      </Label>
+    </StackPanel>
+  </StackPanel>
+</Window>
