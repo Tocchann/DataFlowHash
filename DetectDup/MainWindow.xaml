@@ -6,46 +6,53 @@
         xmlns:local="clr-namespace:DetectDup"
         xmlns:vm="clr-namespace:DetectDup.ViewModels"
         mc:Ignorable="d"
-        Title="DetectDup"
-        SizeToContent="WidthAndHeight" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
+        Title="重複ファイル検出 サンプル"
+        Width="460" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
   <Window.DataContext>
     <vm:MainViewModel />
   </Window.DataContext>
-  <StackPanel Margin="16" Orientation="Vertical">
-    <Grid ColumnDefinitions="auto,4,*,4,auto">
-      <Label Grid.Column="0" VerticalAlignment="Center" Content="フォルダ:" />
-      <TextBox Grid.Column="2" VerticalContentAlignment="Center"
-               Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" />
-      <Button Grid.Column="4" VerticalContentAlignment="Center" Content="参照..."
-              Command="{Binding BrowseCommand}" />
+  <Grid Margin="16" RowDefinitions="auto,8,auto,8,auto,8,auto,8,auto">
+    <Grid Grid.Row="0" ColumnDefinitions="auto,4,*,4,auto" RowDefinitions="auto,8,auto">
+      <Label Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Content="コピー元フォルダ:" />
+      <TextBox Grid.Row="0" Grid.Column="2" VerticalContentAlignment="Center"
+               Text="{Binding SourceFolder, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Grid.Row="0" Grid.Column="4" VerticalContentAlignment="Center" Content="参照..."
+              Command="{Binding BrowseCommand}" CommandParameter="Source" />
+      <Label Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Content="コピー先フォルダ:" />
+      <TextBox Grid.Row="2" Grid.Column="2" VerticalContentAlignment="Center"
+               Text="{Binding DestinationFolder, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Grid.Row="2" Grid.Column="4" VerticalContentAlignment="Center" Content="参照..."
+              Command="{Binding BrowseCommand}" CommandParameter="Destination" />
     </Grid>
-    <Grid Margin="0,8,0,0" ColumnDefinitions="*,4,auto,4,auto">
-      <ComboBox Grid.Column="0"  />
-      <Button Grid.Column="2" Content="実行" />
-      <Button Grid.Column="4" Content="キャンセル" />
-      <!--<Button Grid.Column="0" Content="UIスレッド・DoEvents" />
-      <Button Grid.Column="2" Content="Task.Run" />
-      <Button Grid.Column="4" Content="Parallel.For" />
-      <Button Grid.Column="6" Content="DataFlow" />-->
+    <Grid Grid.Row="2" ColumnDefinitions="*,4,auto,4,auto">
+      <ComboBox Grid.Column="0" ItemsSource="{Binding Modes}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedMode}" />
+      <Button Grid.Column="2" Content="実行" Command="{Binding StartCommand}" />
+      <Button Grid.Column="4" Content="キャンセル" Command="{Binding StartCancelCommand}" />
     </Grid>
-    <Grid Margin="0,8,0,0" ColumnDefinitions="auto,4,*,4,auto">
+    <Label Grid.Row="4" Content="{Binding SelectedMode.Description}" />
+    <Grid Grid.Row="6" ColumnDefinitions="auto,4,*,4,auto">
       <Label Grid.Column="0" Content="進捗..." />
-      <ProgressBar Grid.Column="2" Height="8" VerticalAlignment="Center" />
-      <Label Grid.Column="4" Content="00:00:00" />
+      <ProgressBar Grid.Column="2" Height="14" VerticalAlignment="Center" IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding ProgressValue}" Minimum="0" Maximum="{Binding ProgressMaximum}" />
+      <Label Grid.Column="4">
+        <TextBlock>
+          <Run Text="経過時間:" />
+          <Run Text="{Binding ElapsedTime}" />
+        </TextBlock>
+      </Label>
     </Grid>
-    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-      <Label>
+    <Grid Grid.Row="8" ColumnDefinitions="auto,*,auto">
+      <Label Grid.Column="0">
         <TextBlock>
-          <Run Text="予想残作業時間：" />
-          <Run Text="00:00:00" />
+          <Run Text="予想残作業時間:" />
+          <Run Text="{Binding ExpectedTime}" />
         </TextBlock>
       </Label>
-      <Label>
+      <Label Grid.Column="2">
         <TextBlock>
-          <Run Text="予想終了時間：" />
-          <Run Text="2026/12/24 17:15:00" />
+          <Run Text="予想終了時間:" />
+          <Run Text="{Binding ExpectedEndTime, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}}" />
         </TextBlock>
       </Label>
-    </StackPanel>
-  </StackPanel>
+    </Grid>
+  </Grid>
 </Window>
