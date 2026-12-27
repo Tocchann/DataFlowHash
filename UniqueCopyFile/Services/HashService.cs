@@ -2,7 +2,7 @@
 using System.Security.Cryptography;
 
 using UsingHashAlgorithm = System.Security.Cryptography.SHA512;
-namespace DetectDup.Services;
+namespace UniqueCopyFile.Services;
 
 public static class HashService
 {

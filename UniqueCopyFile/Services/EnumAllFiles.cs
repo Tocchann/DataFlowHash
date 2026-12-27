@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace DetectDup.Services;
+namespace UniqueCopyFile.Services;
 
 public static class EnumAllFiles
 {

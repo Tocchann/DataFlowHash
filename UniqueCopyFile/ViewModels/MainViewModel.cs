@@ -1,9 +1,9 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DetectDup.Services;
-using DetectDup.Services.Interfaces;
+using UniqueCopyFile.Services;
+using UniqueCopyFile.Services.Interfaces;
 
-namespace DetectDup.ViewModels;
+namespace UniqueCopyFile.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {

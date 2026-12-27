@@ -1,4 +1,4 @@
-﻿namespace DetectDup.Services.Interfaces;
+﻿namespace UniqueCopyFile.Services.Interfaces;
 
 public interface IFolderPicker
 {

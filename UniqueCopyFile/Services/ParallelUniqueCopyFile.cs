@@ -1,8 +1,8 @@
-﻿using DetectDup.Services.Interfaces;
+﻿using UniqueCopyFile.Services.Interfaces;
 
-namespace DetectDup.Services;
+namespace UniqueCopyFile.Services;
 
-public class TaskRunUniqueCopyFile : IUniqueCopyFile
+public class ParallelUniqueCopyFile : IUniqueCopyFile
 {
 	public Task ExecuteAsync( string sourceFolder, string destinationFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
 	{

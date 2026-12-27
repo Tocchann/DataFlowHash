@@ -1,9 +1,9 @@
 ﻿using System.IO;
 using System.Windows;
-using DetectDup.Services.Interfaces;
+using UniqueCopyFile.Services.Interfaces;
 using Microsoft.Win32;
 
-namespace DetectDup.Services;
+namespace UniqueCopyFile.Services;
 
 public sealed class FolderPicker : IFolderPicker
 {

@@ -7,7 +7,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataflowDuplicateDetector",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataflowDuplicateDetector.Tests", "DataflowDuplicateDetector.Tests\DataflowDuplicateDetector.Tests.csproj", "{F389F672-F5E1-4D9C-AB6C-13C3FC5C918D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DetectDup", "DetectDup\DetectDup.csproj", "{3B15D875-3A26-4C82-8E6F-36752E262B36}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniqueCopyFile", "UniqueCopyFile\UniqueCopyFile.csproj", "{4200DA76-BF21-8233-6399-0DF09BFCA9E2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -23,10 +23,10 @@ Global
 		{F389F672-F5E1-4D9C-AB6C-13C3FC5C918D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F389F672-F5E1-4D9C-AB6C-13C3FC5C918D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F389F672-F5E1-4D9C-AB6C-13C3FC5C918D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{3B15D875-3A26-4C82-8E6F-36752E262B36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3B15D875-3A26-4C82-8E6F-36752E262B36}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3B15D875-3A26-4C82-8E6F-36752E262B36}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3B15D875-3A26-4C82-8E6F-36752E262B36}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -2,7 +2,7 @@
 using System.Data;
 using System.Windows;
 
-namespace DetectDup
+namespace UniqueCopyFile
 {
 	/// <summary>
 	/// Interaction logic for App.xaml
