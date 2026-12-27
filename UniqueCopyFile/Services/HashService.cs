@@ -11,13 +11,15 @@ public static class HashService
 		// コンテキストは無視してよい
 		await using var stream = Open(filePath);
 		var result = await UsingHashAlgorithm.HashDataAsync( stream, cancellationToken ).ConfigureAwait( false );
-		return Convert.ToHexString( result );
+		var resultStr = Convert.ToHexString( result );
+		return resultStr;
 	}
 	public static string ComputeHash( string filePath )
 	{
 		using var stream = Open(filePath);
 		var result = UsingHashAlgorithm.HashData( stream );
-		return Convert.ToHexString( result );
+		var resultStr = Convert.ToHexString( result );
+		return resultStr;
 	}
 
 	private static FileStream Open( string path ) => new( path, FileMode.Open, FileAccess.Read,

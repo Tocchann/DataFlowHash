@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Security.Cryptography.X509Certificates;
 using UniqueCopyFile.Services;
 using UniqueCopyFile.Services.Interfaces;
 
@@ -20,8 +21,8 @@ public partial class MainViewModel : ObservableObject
 		SourceFolder = string.Empty;
 		DestinationFolder = string.Empty;
 		SelectedMode = Modes[0];
-		IsIndeterminate = true;
-		ProgressMaximum = 1;
+		IsIndeterminate = false;
+		ProgressMaximum = 0;
 		ProgressValue = 0;
 	}
 
@@ -29,6 +30,7 @@ public partial class MainViewModel : ObservableObject
 	[NotifyPropertyChangedFor( nameof( CanConfigure ) )]
 	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
 	[NotifyCanExecuteChangedFor( nameof( BrowseCommand ) )]
+	[NotifyCanExecuteChangedFor( nameof( CancelCommand ) )]
 	public partial bool IsBusy { get; set; }
 
 	public bool CanConfigure => !IsBusy;
@@ -36,15 +38,19 @@ public partial class MainViewModel : ObservableObject
 
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
-
 	public partial string SourceFolder { get; set; }
+
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
-
 	public partial string DestinationFolder { get; set; }
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor( nameof( IsSyncMode ) )]
+	[NotifyPropertyChangedFor( nameof( IsAsyncMode ) )]
 	public partial ModeOption SelectedMode { get; set; }
+	public bool IsSyncMode => SelectedMode.Mode == ScanMode.SingleThread;
+	public bool IsAsyncMode => SelectedMode.Mode != ScanMode.SingleThread;
+
 	public IReadOnlyList<ModeOption> Modes { get; } =
 	[
 		new(ScanMode.SingleThread, "UIスレッド・DoEvents", "UIスレッドで逐次処理を行い、DoEvents で UI を更新します。"),
@@ -65,12 +71,15 @@ public partial class MainViewModel : ObservableObject
 		var selectedFolder = _folderPicker.PickFolder( folder );
 		if ( selectedFolder is not null )
 		{
-			_ = folderType switch
+			switch( folderType )
 			{
-				"Source" => SourceFolder = selectedFolder,
-				"Destination" => DestinationFolder = selectedFolder,
-				_ => throw new ArgumentException( "Invalid folder type", nameof( folderType ) )
-			};
+				case "Source":
+					SourceFolder = selectedFolder;
+					break;
+				case "Destination":
+					DestinationFolder = selectedFolder;
+					break;
+			}
 		}
 	}
 
@@ -95,17 +104,12 @@ public partial class MainViewModel : ObservableObject
 	[RelayCommand( CanExecute = nameof( CanStart ), IncludeCancelCommand = true )]
 	private async Task StartAsync( CancellationToken token )
 	{
-		if( SelectedMode.Mode == ScanMode.SingleThread )
-		{
-			StartSingleThread( token );
-			await Task.CompletedTask;
-			return;
-		}
 		try
 		{
 			IsBusy = true;
 			IUniqueCopyFile duplicateFinder = SelectedMode.Mode switch
 			{
+				ScanMode.SingleThread => new SingleThreadUniqueCopyFile(),
 				ScanMode.TaskRun => new TaskRunUniqueCopyFile(),
 				ScanMode.Parallel => new ParallelUniqueCopyFile(),
 				ScanMode.Dataflow => new DataflowUniqueCopyFile(),
@@ -115,14 +119,17 @@ public partial class MainViewModel : ObservableObject
 			ElapsedTime = TimeSpan.Zero;
 			ExpectedTime = TimeSpan.Zero;
 			ExpectedEndTime = DateTime.Now;
-			bool firstTime = true;
+			IsIndeterminate = true;
 			var progress = new Progress<(int progress, int total)>( report =>
 			{
-				if( firstTime )
-				{
-					firstTime = false;
-				}
 				var (progressValue, total) = report;
+				// インジケータが無限モードになっている場合ははじめての呼び出しで解除する
+				if( IsIndeterminate )
+				{
+					IsIndeterminate = false;
+					ProgressMaximum = total;
+				}
+				ProgressValue = progressValue;
 				ElapsedTime = DateTime.Now - startTime;
 				if (progressValue > 0)
 				{
@@ -133,15 +140,19 @@ public partial class MainViewModel : ObservableObject
 			} );
 			await duplicateFinder.ExecuteAsync( SourceFolder, DestinationFolder, progress, token );
 		}
+		catch( OperationCanceledException )
+		{
+			// キャンセルした場合は何も言わない(エラーはそのままエラーで放置)
+		}
 		finally
 		{
 			IsBusy = false;
 		}
 	}
-	// 従来的な同期処理の実装例(サンプルコード上は分離しているが元は、これがベースの実装)
-	private void StartSingleThread( CancellationToken token )
+	[RelayCommand(CanExecute = nameof( IsBusy ) )]
+	private void Cancel()
 	{
-		throw new NotImplementedException();
+		StartCommand.Cancel();
 	}
 
 	public enum ScanMode { SingleThread, TaskRun, Parallel, Dataflow }
