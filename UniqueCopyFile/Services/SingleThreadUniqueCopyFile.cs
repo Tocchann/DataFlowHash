@@ -11,23 +11,14 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 	// UIスレッド上でそのまま実行するシングルスレッド版
 	public Task ExecuteAsync( string baseFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
 	{
-		var srcFolder = Path.Combine( baseFolder, "Source" );
-		var contentsFolder = Path.Combine( baseFolder, "Contents" );
-		var thumbFolder = Path.Combine( baseFolder, "Thumbnails" );
+		IUniqueCopyFile.CreateDestFolders( baseFolder, out var contentsFolder, out var thumbFolder );
 		// 処理総数を算出する
 		string[] allFiles;
 		// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
 		using( var keepCursor = new KeepWaitCursor() )
 		{
+			var srcFolder = Path.Combine( baseFolder, "Source" );
 			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
-		}
-		if( !Directory.Exists( contentsFolder ) )
-		{
-			Directory.CreateDirectory( contentsFolder );
-		}
-		if( !Directory.Exists( thumbFolder ) )
-		{
-			Directory.CreateDirectory( thumbFolder );
 		}
 		int copyCount = 0;
 		int totalCount = allFiles.Length;
