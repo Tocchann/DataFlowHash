@@ -1,9 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
 using UniqueCopyFile.Services.Interfaces;
 
 namespace UniqueCopyFile.Services;
@@ -33,23 +31,34 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 		}
 		int copyCount = 0;
 		int totalCount = allFiles.Length;
+		var prevTime = DateTime.Now;
+		var refreshTime = TimeSpan.FromTicks( TimeSpan.TicksPerSecond / 2 ); // 0.5秒ごとに進捗を更新する
 		foreach( var srcPath in allFiles )
 		{
-			progress.Report( (copyCount, totalCount) );
-			cancellationToken.ThrowIfCancellationRequested();
-			MessagePump.DoEvents();
 			// ユニークコンテンツとしてファイルをコピー
 			var hashValue = HashService.ComputeHash( srcPath );
 			var destPath = Path.Combine( contentsFolder, hashValue );
 			destPath += Path.GetExtension( srcPath );
 			if( !File.Exists( destPath ) )
 			{
+				progress.Report( (copyCount, totalCount) );
+				cancellationToken.ThrowIfCancellationRequested();
+				MessagePump.DoEvents();
 				File.Copy( srcPath, destPath, true );
+				// サムネイルを作成
+				GenerateThumbnail.Generate( srcPath, thumbFolder );
 			}
-			// サムネイルを作成
-			GenerateThumbnail.Generate( srcPath, thumbFolder );
+			// すでに更新済みが多くある場合は、ある程度時間の間隔をあけて、実行時間を短縮する
+			else if( DateTime.Now - prevTime > refreshTime )
+			{
+				progress.Report( (copyCount, totalCount) );
+				cancellationToken.ThrowIfCancellationRequested();
+				MessagePump.DoEvents();
+				prevTime = DateTime.Now;
+			}
 			copyCount++;
 		}
+		progress.Report( (copyCount, totalCount) );
 		// 最終的に非同期処理として別枠実装するので、ひとまずここでは、タスクオブジェクトを返す
 		return Task.CompletedTask;
 	}
