@@ -18,8 +18,7 @@ public partial class MainViewModel : ObservableObject
 	public MainViewModel( IFolderPicker folderPicker )
 	{
 		_folderPicker = folderPicker;
-		SourceFolder = string.Empty;
-		DestinationFolder = string.Empty;
+		BaseFolder = string.Empty;
 		SelectedMode = Modes[0];
 		IsIndeterminate = false;
 		ProgressMaximum = 0;
@@ -34,15 +33,11 @@ public partial class MainViewModel : ObservableObject
 	public partial bool IsBusy { get; set; }
 
 	public bool CanConfigure => !IsBusy;
-	private bool CanStart() => CanConfigure && !string.IsNullOrWhiteSpace( SourceFolder ) && !string.IsNullOrWhiteSpace( DestinationFolder );
+	private bool CanStart() => CanConfigure && !string.IsNullOrWhiteSpace( BaseFolder );
 
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
-	public partial string SourceFolder { get; set; }
-
-	[ObservableProperty]
-	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
-	public partial string DestinationFolder { get; set; }
+	public partial string BaseFolder { get; set; }
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor( nameof( IsSyncMode ) )]
@@ -60,26 +55,12 @@ public partial class MainViewModel : ObservableObject
 	];
 
 	[RelayCommand( CanExecute = nameof( CanConfigure ) )]
-	private void Browse( string folderType )
+	private void Browse()
 	{
-		var folder = folderType switch
-		{
-			"Source" => SourceFolder,
-			"Destination" => DestinationFolder,
-			_ => throw new ArgumentException( "Invalid folder type", nameof( folderType ) )
-		};	
-		var selectedFolder = _folderPicker.PickFolder( folder );
+		var selectedFolder = _folderPicker.PickFolder( BaseFolder );
 		if ( selectedFolder is not null )
 		{
-			switch( folderType )
-			{
-				case "Source":
-					SourceFolder = selectedFolder;
-					break;
-				case "Destination":
-					DestinationFolder = selectedFolder;
-					break;
-			}
+			BaseFolder = selectedFolder;
 		}
 	}
 
@@ -134,11 +115,11 @@ public partial class MainViewModel : ObservableObject
 				if (progressValue > 0)
 				{
 					var estimatedTotalTime = TimeSpan.FromTicks( ElapsedTime.Ticks * total / progressValue );
-					ExpectedTime = estimatedTotalTime;
 					ExpectedEndTime = startTime + estimatedTotalTime;
+					ExpectedTime = TimeSpan.FromTicks( ElapsedTime.Ticks * (total-progressValue) / progressValue );
 				}
 			} );
-			await duplicateFinder.ExecuteAsync( SourceFolder, DestinationFolder, progress, token );
+			await duplicateFinder.ExecuteAsync( BaseFolder, progress, token );
 		}
 		catch( OperationCanceledException )
 		{

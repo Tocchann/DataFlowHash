@@ -11,18 +11,25 @@ namespace UniqueCopyFile.Services;
 public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 {
 	// UIスレッド上でそのまま実行するシングルスレッド版
-	public Task ExecuteAsync( string sourceFolder, string destinationFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
+	public Task ExecuteAsync( string baseFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
 	{
+		var srcFolder = Path.Combine( baseFolder, "Source" );
+		var contentsFolder = Path.Combine( baseFolder, "Contents" );
+		var thumbFolder = Path.Combine( baseFolder, "Thumbnails" );
 		// 処理総数を算出する
 		string[] allFiles;
 		// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
 		using( var keepCursor = new KeepWaitCursor() )
 		{
-			allFiles = EnumAllFiles.EnumerateAllFiles( sourceFolder, true ).ToArray();
+			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
 		}
-		if( !Directory.Exists( destinationFolder ) )
+		if( !Directory.Exists( contentsFolder ) )
 		{
-			Directory.CreateDirectory( destinationFolder );
+			Directory.CreateDirectory( contentsFolder );
+		}
+		if( !Directory.Exists( thumbFolder ) )
+		{
+			Directory.CreateDirectory( thumbFolder );
 		}
 		int copyCount = 0;
 		int totalCount = allFiles.Length;
@@ -31,14 +38,16 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 			progress.Report( (copyCount, totalCount) );
 			cancellationToken.ThrowIfCancellationRequested();
 			MessagePump.DoEvents();
-			// 該当ファイルのハッシュ値を取得し、その値をそのままファイル名としてコピーする
+			// ユニークコンテンツとしてファイルをコピー
 			var hashValue = HashService.ComputeHash( srcPath );
-			var destPath = Path.Combine( destinationFolder, hashValue );
+			var destPath = Path.Combine( contentsFolder, hashValue );
 			destPath += Path.GetExtension( srcPath );
 			if( !File.Exists( destPath ) )
 			{
 				File.Copy( srcPath, destPath, true );
 			}
+			// サムネイルを作成
+			GenerateThumbnail.Generate( srcPath, thumbFolder );
 			copyCount++;
 		}
 		// 最終的に非同期処理として別枠実装するので、ひとまずここでは、タスクオブジェクトを返す

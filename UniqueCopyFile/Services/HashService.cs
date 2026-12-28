@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using System.Security.Cryptography;
 
-using UsingHashAlgorithm = System.Security.Cryptography.SHA512;
+using UsingHashAlgorithm = System.Security.Cryptography.SHA256;
 namespace UniqueCopyFile.Services;
 
 public static class HashService
@@ -21,7 +21,18 @@ public static class HashService
 		var resultStr = Convert.ToHexString( result );
 		return resultStr;
 	}
+	public static string ComputeHash( byte[] data )
+	{
+		var result = UsingHashAlgorithm.HashData( data );
+		var resultStr = Convert.ToHexString( result );
+		return resultStr;
+	}
 
 	private static FileStream Open( string path ) => new( path, FileMode.Open, FileAccess.Read,
 		FileShare.Read, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan );
+
+	internal static string ComputeHash( object bytes )
+	{
+		throw new NotImplementedException();
+	}
 }
