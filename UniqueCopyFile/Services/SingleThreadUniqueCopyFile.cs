@@ -9,7 +9,7 @@ namespace UniqueCopyFile.Services;
 public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 {
 	// UIスレッド上でそのまま実行するシングルスレッド版
-	public Task ExecuteAsync( string baseFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
+	public Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken )
 	{
 		IUniqueCopyFile.CreateDestFolders( baseFolder, out var contentsFolder, out var thumbFolder );
 		// 処理総数を算出する
@@ -20,7 +20,6 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 			var srcFolder = Path.Combine( baseFolder, "Source" );
 			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
 		}
-		int copyCount = 0;
 		int totalCount = allFiles.Length;
 		var prevTime = DateTime.Now;
 		var refreshTime = TimeSpan.FromTicks( TimeSpan.TicksPerSecond / 2 ); // 0.5秒ごとに進捗を更新する
@@ -30,9 +29,10 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 			var hashValue = HashService.ComputeHash( srcPath );
 			var destPath = Path.Combine( contentsFolder, hashValue );
 			destPath += Path.GetExtension( srcPath );
+			// カウントアップはプログレスバーを呼び出した先で行っているので必ず呼び出さないとダメ
+			progress.Report( totalCount );
 			if( !File.Exists( destPath ) )
 			{
-				progress.Report( (copyCount, totalCount) );
 				cancellationToken.ThrowIfCancellationRequested();
 				MessagePump.DoEvents();
 				File.Copy( srcPath, destPath, true );
@@ -42,14 +42,11 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 			// すでに更新済みが多くある場合は、ある程度時間の間隔をあけて、実行時間を短縮する
 			else if( DateTime.Now - prevTime > refreshTime )
 			{
-				progress.Report( (copyCount, totalCount) );
 				cancellationToken.ThrowIfCancellationRequested();
 				MessagePump.DoEvents();
 				prevTime = DateTime.Now;
 			}
-			copyCount++;
 		}
-		progress.Report( (copyCount, totalCount) );
 		// 最終的に非同期処理として別枠実装するので、ひとまずここでは、タスクオブジェクトを返す
 		return Task.CompletedTask;
 	}

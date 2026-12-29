@@ -100,22 +100,29 @@ public partial class MainViewModel : ObservableObject
 			ExpectedTime = TimeSpan.Zero;
 			ExpectedEndTime = DateTime.Now;
 			IsIndeterminate = true;
-			var progress = new Progress<(int progress, int total)>( report =>
+			ProgressValue = 0;
+			ProgressMaximum = 0;
+			int progressValue = 0;
+			var progress = new Progress<int>( report =>
 			{
-				var (progressValue, total) = report;
-				// インジケータが無限モードになっている場合ははじめての呼び出しで解除する
+				progressValue++;
+				// 数が確定していない状況ではインジケータは計測中状態にしておく
+				if( report == 0 )
+				{
+					return;
+				}
+				ProgressValue = progressValue;
 				if( IsIndeterminate )
 				{
 					IsIndeterminate = false;
-					ProgressMaximum = total;
+					ProgressMaximum = report;
 				}
-				ProgressValue = progressValue;
 				ElapsedTime = DateTime.Now - startTime;
 				if (progressValue > 0)
 				{
-					var estimatedTotalTime = TimeSpan.FromTicks( ElapsedTime.Ticks * total / progressValue );
+					var estimatedTotalTime = TimeSpan.FromTicks( ElapsedTime.Ticks * ProgressMaximum / progressValue );
 					ExpectedEndTime = startTime + estimatedTotalTime;
-					ExpectedTime = TimeSpan.FromTicks( ElapsedTime.Ticks * (total-progressValue) / progressValue );
+					ExpectedTime = TimeSpan.FromTicks( ElapsedTime.Ticks * (ProgressMaximum-progressValue) / progressValue );
 				}
 			} );
 			await duplicateFinder.ExecuteAsync( BaseFolder, progress, token );

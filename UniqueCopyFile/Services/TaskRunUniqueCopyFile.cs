@@ -5,7 +5,7 @@ namespace UniqueCopyFile.Services;
 
 public class TaskRunUniqueCopyFile : IUniqueCopyFile
 {
-	public async Task ExecuteAsync( string baseFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken )
+	public async Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken )
 	{
 		await Task.Run( () =>
 		{
@@ -14,13 +14,10 @@ public class TaskRunUniqueCopyFile : IUniqueCopyFile
 			// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
 			var srcFolder = Path.Combine( baseFolder, "Source" );
 			var allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
-			int copyCount = 0;
 			int totalCount = allFiles.Length;
-			var prevTime = DateTime.Now;
-			var refreshTime = TimeSpan.FromTicks( TimeSpan.TicksPerSecond / 2 ); // 0.5秒ごとに進捗を更新する
 			foreach( var srcPath in allFiles )
 			{
-				progress.Report( (copyCount, totalCount) );
+				progress.Report( totalCount );
 				cancellationToken.ThrowIfCancellationRequested();
 				// ユニークコンテンツとしてファイルをコピー
 				var hashValue = HashService.ComputeHash( srcPath );
@@ -32,9 +29,7 @@ public class TaskRunUniqueCopyFile : IUniqueCopyFile
 					// サムネイルを作成
 					GenerateThumbnail.Generate( srcPath, thumbFolder );
 				}
-				copyCount++;
 			}
-			progress.Report( (copyCount, totalCount) );
 		}, cancellationToken );
 	}
 }

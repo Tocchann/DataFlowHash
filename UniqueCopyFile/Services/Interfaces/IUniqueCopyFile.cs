@@ -4,7 +4,7 @@ namespace UniqueCopyFile.Services.Interfaces;
 
 public interface IUniqueCopyFile
 {
-	Task ExecuteAsync( string baseFolder, IProgress<(int progress, int total)> progress, CancellationToken cancellationToken );
+	Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken );
 
 	public static void CreateDestFolders( string baseFolder, out string contentsFolder, out string thumbFolder )
 	{
