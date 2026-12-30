@@ -1,4 +1,4 @@
-ï»¿using System.IO;
+using System.IO;
 using System.Threading.Tasks.Dataflow;
 using System.Windows.Media.Imaging;
 using UniqueCopyFile.Services.Interfaces;
@@ -16,8 +16,7 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			CancellationToken = cancellationToken
 		};
 		var srcFolder = Path.Combine( baseFolder, "Source" );
-		var allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
-		var totalCount = allFiles.Length;
+		var totalCount = 0;
 		var preparedPaths = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
 
 		var hashBlock = new TransformBlock<string, CopyRequest>( srcPath =>
@@ -74,13 +73,8 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		broadcastBlock.LinkTo( generateThumbnailBlock, links, static request => request.RequiresCopy );
 		broadcastBlock.LinkTo( skippedBlock, links, static request => !request.RequiresCopy );
 
-		foreach( var srcPath in allFiles )
-		{
-			if( !await hashBlock.SendAsync( srcPath, cancellationToken ) )
-			{
-				throw new InvalidOperationException( "ãƒãƒƒã‚·ãƒ¥å‡¦ç†ã¸å…¥åŠ›ã§ãã¾ã›ã‚“ã§ï¿½ï¿½ï¿½ãŸã€‚" );
-			}
-		}
+		// Ä‘—‚µ‚Â‚Â‚à‚ê‚È‚­‘—M‚·‚é(ƒLƒ…[‚ªƒpƒ“ƒN‚·‚é‰Â”\«‚à‚O‚Å‚Í‚È‚¢‚Ì‚Åc)
+		totalCount = await SendWithRetryAsync( hashBlock, EnumAllFiles.EnumerateAllFiles( srcFolder, true ), cancellationToken );
 		hashBlock.Complete();
 		await Task.WhenAll( copyBlock.Completion, writeThumbnailBlock.Completion, skippedBlock.Completion );
 
@@ -91,6 +85,31 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 				progress.Report( totalCount );
 			}
 		}
+	}
+	private static async Task<int> SendWithRetryAsync<T>( ITargetBlock<T> target, IEnumerable<T> allFiles, CancellationToken cancellationToken )
+	{
+		int count = 0;
+		List<T>? retryFiles = null;
+		foreach( var item in allFiles )
+		{
+			var result = await target.SendAsync( item, cancellationToken ).ConfigureAwait( false );
+			if( result )
+			{
+				count++;
+			}
+			else
+			{
+				retryFiles ??= new List<T>();
+				retryFiles.Add( item );
+			}
+		}
+		// Ä‘—‚ğŒJ‚è•Ô‚·‚æ‚¤‚È‚ç‚±‚±‚ÅƒŠƒgƒ‰ƒC‚µ‚ÄÄˆ—‚·‚é
+		if( retryFiles is not null )
+		{
+			await Task.Delay( 1000/retryFiles.Count() ).ConfigureAwait( false );
+			count += await SendWithRetryAsync( target, retryFiles, cancellationToken );
+		}
+		return count;
 	}
 
 	private sealed class CopyRequest( string sourcePath, string destinationPath, bool requiresCopy )
