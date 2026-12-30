@@ -49,22 +49,18 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		using var copyLimit = new SemaphoreSlim( _copyDegree );
 		using var thumbnailLimit = new SemaphoreSlim( _thumbnailDegree );
 		var token = lifetime.Token;
-		string[] allFiles;
-		// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
-		using( var keepCursor = new KeepWaitCursor() )
-		{
-			var srcFolder = Path.Combine( baseFolder, "Source" );
-			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
-		}
-		var totalCount = allFiles.Length;
+		var srcFolder = Path.Combine( baseFolder, "Source" );
+		var progressSync = new object();
+		var totalCount = 0;
+		var pendingProgress = 0;
+		var totalCountKnown = false;
 		// ハッシュを並列化しても、同一宛先の先着1件だけを後段へ通す。
 		var preparedPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
 		var preparedThumbnailPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
 
-		// 入力を有界化し、下流が飽和したときは列挙側までバックプレッシャーを伝える。
+		// 列挙結果を無制限の入口へ流し、ハッシュブロック以後のキューだけを有界化する。
 		var ingress = new BufferBlock<string>( new DataflowBlockOptions
 		{
-			BoundedCapacity = _capacity,
 			CancellationToken = token
 		} );
 		var hashBlock = new TransformBlock<string, CopyRequest>( async srcPath =>
@@ -94,9 +90,9 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 						File.WriteAllBytes( thumbPath, thumbImage );
 					}
 				} ) ).ConfigureAwait( false );
-			progress.Report( totalCount );
+			ReportCompleted();
 		}, Options( _capacity ) );
-		var skippedBlock = new ActionBlock<CopyRequest>( _ => progress.Report( totalCount ),
+		var skippedBlock = new ActionBlock<CopyRequest>( _ => ReportCompleted(),
 			Options( 1 ) );
 
 		// 重複ファイルはコピー処理を通さず、完了通知だけを確定させる。
@@ -111,15 +107,19 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		var monitors = Task.WhenAll( blocks.Select( block => MonitorAsync( block.Completion ) ) );
 		try
 		{
-			foreach( var path in allFiles )
+			var acceptedCount = 0;
+			foreach( var path in EnumAllFiles.EnumerateAllFiles( srcFolder, true ) )
 			{
 				if( !await ingress.SendAsync( path, token ).ConfigureAwait( false ) )
 				{
 					token.ThrowIfCancellationRequested();
 					throw new InvalidOperationException( "Dataflow の入力がファイルを受理しませんでした。" );
 				}
+				acceptedCount++;
 			}
 
+			// 総数確定前の完了分も、0ではなく確定後の総数で通知する。
+			SetTotalCount( acceptedCount );
 			ingress.Complete();
 		}
 		catch( Exception ex )
@@ -166,6 +166,37 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		void RecordFailure( Exception ex ) =>
 			// 最初の例外をキャプチャし、監視タスク側の例外に上書きされないようにする。
 			Interlocked.CompareExchange( ref failure, ExceptionDispatchInfo.Capture( ex ), null );
+
+		void SetTotalCount( int value )
+		{
+			int reportsToFlush;
+			lock( progressSync )
+			{
+				totalCount = value;
+				totalCountKnown = true;
+				reportsToFlush = pendingProgress;
+				pendingProgress = 0;
+			}
+
+			for( var index = 0; index < reportsToFlush; index++ )
+			{
+				progress.Report( value );
+			}
+		}
+
+		void ReportCompleted()
+		{
+			lock( progressSync )
+			{
+				if( !totalCountKnown )
+				{
+					pendingProgress++;
+					return;
+				}
+			}
+
+			progress.Report( totalCount );
+		}
 
 		// 同期I/OやWIC処理をスレッドプールへ移し、処理種別ごとの上限内で並行させる。
 		async Task RunLimitedAsync( SemaphoreSlim limit, Action action )
