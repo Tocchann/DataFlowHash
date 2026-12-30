@@ -13,18 +13,37 @@ public class GenerateThumbnail
 		var thumbPath = Path.Combine( thumbFolder, hashValue + ".png" );
 		File.WriteAllBytes( thumbPath, thumbImage );
 	}
-	public static BitmapImage Generate( string filePath )
+	public static BitmapSource Generate( string filePath )
 	{
+		const int maxLength = 256;
+		using var stream = new FileStream( filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+			64 * 1024, FileOptions.SequentialScan );
+		var decoder = BitmapDecoder.Create( stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None );
+		var sourceFrame = decoder.Frames[0];
+		var sourceWidth = sourceFrame.PixelWidth;
+		var sourceHeight = sourceFrame.PixelHeight;
+
+		stream.Position = 0;
 		var bitmap = new BitmapImage();
 		bitmap.BeginInit();
-		bitmap.UriSource = new Uri( filePath, UriKind.Absolute );
+		bitmap.StreamSource = stream;
 		bitmap.CacheOption = BitmapCacheOption.OnLoad;
-		bitmap.DecodePixelWidth = 256; // 比率は維持
+		if( sourceWidth > maxLength || sourceHeight > maxLength )
+		{
+			if( sourceWidth >= sourceHeight )
+			{
+				bitmap.DecodePixelWidth = maxLength;
+			}
+			else
+			{
+				bitmap.DecodePixelHeight = maxLength;
+			}
+		}
 		bitmap.EndInit();
 		bitmap.Freeze();
 		return bitmap;
 	}
-	public static byte[] SaveToBytes( BitmapImage bitmap )
+	public static byte[] SaveToBytes( BitmapSource bitmap )
 	{
 		var frame = BitmapFrame.Create(bitmap);
 		var encoder = new PngBitmapEncoder();

@@ -6,10 +6,10 @@ public interface IUniqueCopyFile
 {
 	Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken );
 
-	public static void CreateDestFolders( string baseFolder, out string contentsFolder, out string thumbFolder )
+	public static void CreateDestFolders( string baseFolder, string prefix, out string contentsFolder, out string thumbFolder )
 	{
-		contentsFolder = Path.Combine( baseFolder, "Contents" );
-		thumbFolder = Path.Combine( baseFolder, "Thumbnails" );
+		contentsFolder = Path.Combine( baseFolder, prefix, "Contents" );
+		thumbFolder = Path.Combine( baseFolder, prefix, "Thumbnails" );
 		if( !Directory.Exists( contentsFolder ) )
 		{
 			Directory.CreateDirectory( contentsFolder );

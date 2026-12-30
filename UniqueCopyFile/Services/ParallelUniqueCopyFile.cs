@@ -8,7 +8,7 @@ public class ParallelUniqueCopyFile : IUniqueCopyFile
 {
 	public async Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken )
 	{
-		IUniqueCopyFile.CreateDestFolders( baseFolder, out var contentsFolder, out var thumbFolder );
+		IUniqueCopyFile.CreateDestFolders( baseFolder, "Parallel", out var contentsFolder, out var thumbFolder );
 		string[] allFiles;
 		// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
 		using( var keepCursor = new KeepWaitCursor() )

@@ -9,7 +9,7 @@ public class TaskRunUniqueCopyFile : IUniqueCopyFile
 	{
 		await Task.Run( () =>
 		{
-			IUniqueCopyFile.CreateDestFolders( baseFolder, out var contentsFolder, out var thumbFolder );
+			IUniqueCopyFile.CreateDestFolders( baseFolder, "TaskRun", out var contentsFolder, out var thumbFolder );
 			// 処理総数を算出する
 			// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
 			var srcFolder = Path.Combine( baseFolder, "Source" );
