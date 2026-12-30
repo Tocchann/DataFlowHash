@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataflowDuplicateDetector.T
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniqueCopyFile", "UniqueCopyFile\UniqueCopyFile.csproj", "{4200DA76-BF21-8233-6399-0DF09BFCA9E2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniqueCopyFile.Tests", "UniqueCopyFile.Tests\UniqueCopyFile.Tests.csproj", "{66840F6D-F4FE-462C-93BD-ACF536EF27CD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,10 @@ Global
 		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4200DA76-BF21-8233-6399-0DF09BFCA9E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{66840F6D-F4FE-462C-93BD-ACF536EF27CD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66840F6D-F4FE-462C-93BD-ACF536EF27CD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66840F6D-F4FE-462C-93BD-ACF536EF27CD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66840F6D-F4FE-462C-93BD-ACF536EF27CD}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

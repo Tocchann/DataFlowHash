@@ -21,6 +21,7 @@ public class TaskRunUniqueCopyFile : IUniqueCopyFile
 				cancellationToken.ThrowIfCancellationRequested();
 				// ユニークコンテンツとしてファイルをコピー
 				var hashValue = HashService.ComputeHash( srcPath );
+				cancellationToken.ThrowIfCancellationRequested();
 				var destPath = Path.Combine( contentsFolder, hashValue );
 				destPath += Path.GetExtension( srcPath );
 				if( !File.Exists( destPath ) )
