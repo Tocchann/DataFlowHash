@@ -40,8 +40,7 @@ public sealed class UniqueCopyFileTests : IDisposable
 		Assert.Equal( 3, contentFiles.Length );
 		Assert.Equal( 2, thumbnailFiles.Length );
 		Assert.Equal( 4, progress.Count );
-		Assert.All( progress.Values, value => Assert.True(
-			implementation == "Dataflow" ? value is 0 or 4 : value == 4 ) );
+		Assert.All( progress.Values, value => Assert.Equal( 4, value ) );
 
 		foreach( var sourcePath in Directory.EnumerateFiles( sourceFolder.FullName, "*", SearchOption.AllDirectories ) )
 		{
@@ -52,6 +51,34 @@ public sealed class UniqueCopyFileTests : IDisposable
 				HashService.ComputeHash( sourcePath ) + Path.GetExtension( sourcePath ) );
 			Assert.Contains( expectedPath, contentFiles );
 		}
+	}
+
+	[Theory]
+	[InlineData( "SingleThread" )]
+	[InlineData( "TaskRun" )]
+	[InlineData( "Parallel" )]
+	[InlineData( "Dataflow" )]
+	public async Task PreservesAnExistingDestinationFile( string implementation )
+	{
+		var sourceFolder = Directory.CreateDirectory( Path.Combine( _folder.FullName, "Source" ) );
+		var sourcePath = Path.Combine( sourceFolder.FullName, "source.png" );
+		WriteImage( sourcePath, 0x20 );
+		var outputPrefix = GetOutputPrefix( implementation );
+		var destinationPath = Path.Combine(
+			_folder.FullName,
+			outputPrefix,
+			"Contents",
+			HashService.ComputeHash( sourcePath ) + ".png" );
+		Directory.CreateDirectory( Path.GetDirectoryName( destinationPath )! );
+		var existingContent = new byte[] { 9, 8, 7, 6 };
+		File.WriteAllBytes( destinationPath, existingContent );
+
+		await CreateService( implementation ).ExecuteAsync(
+			_folder.FullName,
+			new RecordingProgress(),
+			default ).WaitAsync( Timeout );
+
+		Assert.Equal( existingContent, File.ReadAllBytes( destinationPath ) );
 	}
 
 	[Theory]

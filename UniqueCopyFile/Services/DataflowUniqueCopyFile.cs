@@ -50,7 +50,9 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		using var thumbnailLimit = new SemaphoreSlim( _thumbnailDegree );
 		var token = lifetime.Token;
 		var srcFolder = Path.Combine( baseFolder, "Source" );
-		var totalCount = 0;
+		// 既定契約に合わせ、パイプライン開始前に入力総数と後続の進捗通知値を確定する。
+		var allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
+		var totalCount = allFiles.Length;
 		// ハッシュを並列化しても、同一宛先の先着1件だけを後段へ通す。
 		var preparedPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
 		var preparedThumbnailPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
@@ -66,7 +68,10 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			token.ThrowIfCancellationRequested();
 			var hashValue = await HashService.ComputeHashAsync( srcPath, token ).ConfigureAwait( false );
 			var destPath = Path.Combine( contentsFolder, hashValue + Path.GetExtension( srcPath ) );
-			return new CopyRequest( srcPath, destPath, preparedPaths.TryAdd( destPath, 0 ) );
+			return new CopyRequest(
+				srcPath,
+				destPath,
+				!File.Exists( destPath ) && preparedPaths.TryAdd( destPath, 0 ) );
 		}, Options( _hashDegree ) );
 		// 1ファイルのコピーとサムネイル生成を並行させ、両方の完了後に1回だけ進捗を通知する。
 		var processBlock = new ActionBlock<CopyRequest>( async request =>
@@ -85,9 +90,9 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 						File.WriteAllBytes( thumbPath, thumbImage );
 					}
 				} ) ).ConfigureAwait( false );
-			progress.Report( Volatile.Read( ref totalCount ) );
+			progress.Report( totalCount );
 		}, Options( _capacity ) );
-		var skippedBlock = new ActionBlock<CopyRequest>( _ => progress.Report( Volatile.Read( ref totalCount ) ),
+		var skippedBlock = new ActionBlock<CopyRequest>( _ => progress.Report( totalCount ),
 			Options( 1 ) );
 
 		// 重複ファイルはコピー処理を通さず、完了通知だけを確定させる。
@@ -102,19 +107,15 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		var monitors = Task.WhenAll( blocks.Select( block => MonitorAsync( block.Completion ) ) );
 		try
 		{
-			var acceptedCount = 0;
-			foreach( var path in EnumAllFiles.EnumerateAllFiles( srcFolder, true ) )
+			foreach( var path in allFiles )
 			{
 				if( !await ingress.SendAsync( path, token ).ConfigureAwait( false ) )
 				{
 					token.ThrowIfCancellationRequested();
 					throw new InvalidOperationException( "Dataflow の入力がファイルを受理しませんでした。" );
 				}
-				acceptedCount++;
 			}
 
-			// 現行UI契約を保ち、入力列挙が完了するまでは進捗の総数を0として通知する。
-			Volatile.Write( ref totalCount, acceptedCount );
 			ingress.Complete();
 		}
 		catch( Exception ex )
