@@ -49,9 +49,13 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		using var copyLimit = new SemaphoreSlim( _copyDegree );
 		using var thumbnailLimit = new SemaphoreSlim( _thumbnailDegree );
 		var token = lifetime.Token;
-		var srcFolder = Path.Combine( baseFolder, "Source" );
-		// 既定契約に合わせ、パイプライン開始前に入力総数と後続の進捗通知値を確定する。
-		var allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
+		string[] allFiles;
+		// ここでカーソルを砂時計に変えておく(ファイルの列挙は時間がかかるので、砂時計を出して待機してもらう)
+		using( var keepCursor = new KeepWaitCursor() )
+		{
+			var srcFolder = Path.Combine( baseFolder, "Source" );
+			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
+		}
 		var totalCount = allFiles.Length;
 		// ハッシュを並列化しても、同一宛先の先着1件だけを後段へ通す。
 		var preparedPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
