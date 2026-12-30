@@ -98,7 +98,7 @@ public partial class MainViewModel : ObservableObject
 			var startTime = DateTime.Now;
 			ElapsedTime = TimeSpan.Zero;
 			ExpectedTime = TimeSpan.Zero;
-			ExpectedEndTime = DateTime.Now;
+			ExpectedEndTime = DateTime.MinValue;
 			IsIndeterminate = true;
 			ProgressValue = 0;
 			ProgressMaximum = 0;
@@ -106,18 +106,18 @@ public partial class MainViewModel : ObservableObject
 			var progress = new Progress<int>( report =>
 			{
 				progressValue++;
+				ProgressValue = progressValue;
+				ElapsedTime = DateTime.Now - startTime;
 				// 数が確定していない状況ではインジケータは計測中状態にしておく
 				if( report == 0 )
 				{
 					return;
 				}
-				ProgressValue = progressValue;
 				if( IsIndeterminate )
 				{
 					IsIndeterminate = false;
 					ProgressMaximum = report;
 				}
-				ElapsedTime = DateTime.Now - startTime;
 				if (progressValue > 0)
 				{
 					var estimatedTotalTime = TimeSpan.FromTicks( ElapsedTime.Ticks * ProgressMaximum / progressValue );
