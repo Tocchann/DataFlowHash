@@ -11,6 +11,7 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 	// UIスレッド上でそのまま実行するシングルスレッド版
 	public Task ExecuteAsync( string baseFolder, IProgress<int> progress, CancellationToken cancellationToken )
 	{
+		cancellationToken.ThrowIfCancellationRequested();
 		IUniqueCopyFile.CreateDestFolders( baseFolder, "Single", out var contentsFolder, out var thumbFolder );
 		// 処理総数を算出する
 		string[] allFiles;
@@ -31,9 +32,9 @@ public class SingleThreadUniqueCopyFile : IUniqueCopyFile
 			destPath += Path.GetExtension( srcPath );
 			// カウントアップはプログレスバーを呼び出した先で行っているので必ず呼び出さないとダメ
 			progress.Report( totalCount );
+			cancellationToken.ThrowIfCancellationRequested();
 			if( !File.Exists( destPath ) )
 			{
-				cancellationToken.ThrowIfCancellationRequested();
 				MessagePump.DoEvents();
 				File.Copy( srcPath, destPath, true );
 				// サムネイルを作成
@@ -119,16 +120,26 @@ public static class MessagePump
 }
 public class KeepCursor : IDisposable
 {
+	private readonly bool _overridden;
+
 	public KeepCursor( Cursor cursor )
 	{
+		if( Thread.CurrentThread.GetApartmentState() != ApartmentState.STA )
+		{
+			return;
+		}
 		Trace.WriteLine( "Mouse.OverrideCursor = Cursors.Wait;" );
 		Mouse.OverrideCursor = cursor ?? Cursors.Wait;
+		_overridden = true;
 	}
 
 	public void Dispose()
 	{
-		Trace.WriteLine( "Mouse.OverrideCursor = null;" );
-		Mouse.OverrideCursor = null;
+		if( _overridden )
+		{
+			Trace.WriteLine( "Mouse.OverrideCursor = null;" );
+			Mouse.OverrideCursor = null;
+		}
 	}
 }
 

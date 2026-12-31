@@ -1,5 +1,5 @@
-﻿using System.IO;
-using System.Runtime.InteropServices;
+﻿using System.Collections.Concurrent;
+using System.IO;
 using UniqueCopyFile.Services.Interfaces;
 
 namespace UniqueCopyFile.Services;
@@ -17,19 +17,28 @@ public class ParallelUniqueCopyFile : IUniqueCopyFile
 			allFiles = EnumAllFiles.EnumerateAllFiles( srcFolder, true ).ToArray();
 		}
 		int totalCount = allFiles.Length;
+		var preparedPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
+		var preparedThumbnailPaths = new ConcurrentDictionary<string, byte>( StringComparer.OrdinalIgnoreCase );
 		await Parallel.ForEachAsync( allFiles, cancellationToken, async ( srcPath, token ) =>
 		{
 			progress.Report( totalCount );
 			token.ThrowIfCancellationRequested();
 
 			var hashValue = HashService.ComputeHash( srcPath );
+			token.ThrowIfCancellationRequested();
 			var destPath = Path.Combine( contentsFolder, hashValue );
 			destPath += Path.GetExtension( srcPath );
-			if( !File.Exists( destPath ) )
+			if( !File.Exists( destPath ) && preparedPaths.TryAdd( destPath, 0 ) )
 			{
 				File.Copy( srcPath, destPath, true );
-				// サムネイルを作成
-				GenerateThumbnail.Generate( srcPath, thumbFolder );
+				var bitmap = GenerateThumbnail.Generate( srcPath );
+				var thumbImage = GenerateThumbnail.SaveToBytes( bitmap );
+				var thumbHash = HashService.ComputeHash( thumbImage );
+				var thumbPath = Path.Combine( thumbFolder, thumbHash + ".png" );
+				if( preparedThumbnailPaths.TryAdd( thumbPath, 0 ) )
+				{
+					File.WriteAllBytes( thumbPath, thumbImage );
+				}
 			}
 		} );
 	}
