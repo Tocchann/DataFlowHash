@@ -79,6 +79,8 @@ public sealed class UniqueCopyFileTests : IDisposable
 			default ).WaitAsync( Timeout );
 
 		Assert.Equal( existingContent, File.ReadAllBytes( destinationPath ) );
+		Assert.Empty( Directory.EnumerateFiles(
+			Path.Combine( _folder.FullName, outputPrefix, "Thumbnails" ) ) );
 	}
 
 	[Theory]

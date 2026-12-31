@@ -48,7 +48,7 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		using var lifetime = CancellationTokenSource.CreateLinkedTokenSource( cancellationToken );
 		var token = lifetime.Token;
 		var srcFolder = Path.Combine( baseFolder, "Source" );
-		var progressSync = new object();
+		var progressSync = new Lock();
 		var totalCount = 0;
 		var pendingProgress = 0;
 		var totalCountKnown = false;
@@ -69,12 +69,35 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			return new CopyRequest(
 				srcPath,
 				destPath,
-				!File.Exists( destPath ) && preparedPaths.TryAdd( destPath, 0 ) );
+				preparedPaths.TryAdd( destPath, 0 ) );
 		}, Options( _hashDegree ) );
 		var copyBlock = new ActionBlock<CopyRequest>( request =>
 		{
-			File.Copy( request.SourcePath, request.DestinationPath, true );
-			CompleteBranch( request );
+			try
+			{
+				if( File.Exists( request.DestinationPath ) )
+				{
+					request.SetCopyCompleted( false );
+					return;
+				}
+
+				File.Copy( request.SourcePath, request.DestinationPath, false );
+				request.SetCopyCompleted( true );
+			}
+			catch( IOException ) when( File.Exists( request.DestinationPath ) )
+			{
+				// コピー開始後に同じ宛先が別処理で作成された場合も、既存ファイルを優先する。
+				request.SetCopyCompleted( false );
+			}
+			catch( Exception ex )
+			{
+				request.SetCopyFailed( ex );
+				throw;
+			}
+			finally
+			{
+				CompleteBranch( request );
+			}
 		}, Options( _copyDegree ) );
 		// コピーキューの受理を確認してからデコード段階へ渡し、2分岐を確実に開始する。
 		var dispatchBlock = new TransformBlock<CopyRequest, CopyRequest>( async request =>
@@ -91,8 +114,15 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			new ThumbnailWork( request, GenerateThumbnail.Generate( request.SourcePath ) ),
 			Options( _thumbnailDegree ) );
 		// PNGエンコードと軽量な後処理をまとめ、独立したデコードスロットを解放する。
-		var finishThumbnailBlock = new ActionBlock<ThumbnailWork>( work =>
+		var finishThumbnailBlock = new ActionBlock<ThumbnailWork>( async work =>
 		{
+			// デコードはコピーと重ね、新規コピーになった場合だけPNGエンコードを行う。
+			if( !await work.Request.CopyCompleted.ConfigureAwait( false ) )
+			{
+				CompleteBranch( work.Request );
+				return;
+			}
+
 			var thumbImage = GenerateThumbnail.SaveToBytes( work.Bitmap );
 			var hashValue = HashService.ComputeHash( thumbImage );
 			var thumbPath = Path.Combine( thumbFolder, hashValue + ".png" );
@@ -246,12 +276,17 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 	private sealed class CopyRequest( string sourcePath, string destinationPath, bool requiresCopy )
 	{
 		private int _remainingBranches = 2;
+		private readonly TaskCompletionSource<bool> _copyCompleted =
+			new( TaskCreationOptions.RunContinuationsAsynchronously );
 
 		public string SourcePath { get; } = sourcePath;
 		public string DestinationPath { get; } = destinationPath;
 		public bool RequiresCopy { get; } = requiresCopy;
+		public Task<bool> CopyCompleted => _copyCompleted.Task;
 
 		public bool CompleteBranch() => Interlocked.Decrement( ref _remainingBranches ) == 0;
+		public void SetCopyCompleted( bool copied ) => _copyCompleted.TrySetResult( copied );
+		public void SetCopyFailed( Exception ex ) => _copyCompleted.TrySetException( ex );
 	}
 
 	private sealed record ThumbnailWork( CopyRequest Request, System.Windows.Media.Imaging.BitmapSource Bitmap );
