@@ -84,7 +84,7 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 				File.Copy( request.SourcePath, request.DestinationPath, false );
 				request.SetCopyCompleted( true );
 			}
-			catch( IOException ) when( File.Exists( request.DestinationPath ) )
+			catch( IOException ex ) when( IsDestinationExistsError( ex ) )
 			{
 				// コピー開始後に同じ宛先が別処理で作成された場合も、既存ファイルを優先する。
 				request.SetCopyCompleted( false );
@@ -116,12 +116,8 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		// PNGエンコードと軽量な後処理をまとめ、独立したデコードスロットを解放する。
 		var finishThumbnailBlock = new ActionBlock<ThumbnailWork>( async work =>
 		{
-			// デコードはコピーと重ね、新規コピーになった場合だけPNGエンコードを行う。
-			if( !await work.Request.CopyCompleted.ConfigureAwait( false ) )
-			{
-				CompleteBranch( work.Request );
-				return;
-			}
+			// コピー成否だけを待ち、既存コンテンツでも不足しているサムネイルを補完する。
+			await work.Request.CopyCompleted.WaitAsync( token ).ConfigureAwait( false );
 
 			var thumbImage = GenerateThumbnail.SaveToBytes( work.Bitmap );
 			var hashValue = HashService.ComputeHash( thumbImage );
@@ -272,6 +268,9 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		}
 
 	}
+
+	private static bool IsDestinationExistsError( IOException ex ) =>
+		( ex.HResult & 0xFFFF ) is 80 or 183;
 
 	private sealed class CopyRequest( string sourcePath, string destinationPath, bool requiresCopy )
 	{
