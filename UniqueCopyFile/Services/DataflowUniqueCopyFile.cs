@@ -46,8 +46,6 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 		IUniqueCopyFile.CreateDestFolders( baseFolder, "DataFlow", out var contentsFolder, out var thumbFolder );
 		// 任意ブロックの失敗や呼び出し元のキャンセルを、入力待ち中の全ブロックへ伝播する。
 		using var lifetime = CancellationTokenSource.CreateLinkedTokenSource( cancellationToken );
-		using var copyLimit = new SemaphoreSlim( _copyDegree );
-		using var thumbnailLimit = new SemaphoreSlim( _thumbnailDegree );
 		var token = lifetime.Token;
 		var srcFolder = Path.Combine( baseFolder, "Source" );
 		var progressSync = new object();
@@ -73,38 +71,57 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 				destPath,
 				!File.Exists( destPath ) && preparedPaths.TryAdd( destPath, 0 ) );
 		}, Options( _hashDegree ) );
-		// 1ファイルのコピーとサムネイル生成を並行させ、両方の完了後に1回だけ進捗を通知する。
-		var processBlock = new ActionBlock<CopyRequest>( async request =>
+		var copyBlock = new ActionBlock<CopyRequest>( request =>
 		{
-			await Task.WhenAll(
-				RunLimitedAsync( copyLimit, () =>
-					File.Copy( request.SourcePath, request.DestinationPath, true ) ),
-				RunLimitedAsync( thumbnailLimit, () =>
-				{
-					var bitmap = GenerateThumbnail.Generate( request.SourcePath );
-					var thumbImage = GenerateThumbnail.SaveToBytes( bitmap );
-					var hashValue = HashService.ComputeHash( thumbImage );
-					var thumbPath = Path.Combine( thumbFolder, hashValue + ".png" );
-					if( preparedThumbnailPaths.TryAdd( thumbPath, 0 ) )
-					{
-						File.WriteAllBytes( thumbPath, thumbImage );
-					}
-				} ) ).ConfigureAwait( false );
-			ReportCompleted();
+			File.Copy( request.SourcePath, request.DestinationPath, true );
+			CompleteBranch( request );
+		}, Options( _copyDegree ) );
+		// コピーキューの受理を確認してからデコード段階へ渡し、2分岐を確実に開始する。
+		var dispatchBlock = new TransformBlock<CopyRequest, CopyRequest>( async request =>
+		{
+			if( !await copyBlock.SendAsync( request, token ).ConfigureAwait( false ) )
+			{
+				token.ThrowIfCancellationRequested();
+				throw new InvalidOperationException( "Dataflow のコピー処理がファイルを受理しませんでした。" );
+			}
+			return request;
 		}, Options( _capacity ) );
+		// WICデコード中に次の入力を保持しすぎないよう、有界なデコード段階で並列化する。
+		var decodeThumbnailBlock = new TransformBlock<CopyRequest, ThumbnailWork>( request =>
+			new ThumbnailWork( request, GenerateThumbnail.Generate( request.SourcePath ) ),
+			Options( _thumbnailDegree ) );
+		// PNGエンコードと軽量な後処理をまとめ、独立したデコードスロットを解放する。
+		var finishThumbnailBlock = new ActionBlock<ThumbnailWork>( work =>
+		{
+			var thumbImage = GenerateThumbnail.SaveToBytes( work.Bitmap );
+			var hashValue = HashService.ComputeHash( thumbImage );
+			var thumbPath = Path.Combine( thumbFolder, hashValue + ".png" );
+			if( preparedThumbnailPaths.TryAdd( thumbPath, 0 ) )
+			{
+				File.WriteAllBytes( thumbPath, thumbImage );
+			}
+			CompleteBranch( work.Request );
+		}, Options( _thumbnailDegree ) );
 		var skippedBlock = new ActionBlock<CopyRequest>( _ => ReportCompleted(),
 			Options( 1 ) );
 
-		// 重複ファイルはコピー処理を通さず、完了通知だけを確定させる。
-		IDataflowBlock[] blocks = [ingress, hashBlock, processBlock, skippedBlock];
+		// 重複ファイルはコピー処理を通さず、コピーとサムネイルの両終端だけ完了を監視する。
+		IDataflowBlock[] blocks =
+		[
+			ingress, hashBlock, dispatchBlock, copyBlock,
+			decodeThumbnailBlock, finishThumbnailBlock, skippedBlock
+		];
 		var links = new DataflowLinkOptions { PropagateCompletion = true };
 		ingress.LinkTo( hashBlock, links );
-		hashBlock.LinkTo( processBlock, links, static request => request.RequiresCopy );
+		hashBlock.LinkTo( dispatchBlock, links, static request => request.RequiresCopy );
 		hashBlock.LinkTo( skippedBlock, links, static request => !request.RequiresCopy );
+		dispatchBlock.LinkTo( decodeThumbnailBlock, links );
+		decodeThumbnailBlock.LinkTo( finishThumbnailBlock, links );
 
 		ExceptionDispatchInfo? failure = null;
 		// 下流の失敗だけで入力送信が停止せずデッドロックしないよう、全ブロックを監視する。
-		var monitors = Task.WhenAll( blocks.Select( block => MonitorAsync( block.Completion ) ) );
+		var copyCompletion = CompleteCopyAfterDispatchAsync();
+		var monitors = Task.WhenAll( blocks.Select( block => MonitorAsync( block.Completion ) ).Append( copyCompletion ) );
 		try
 		{
 			var acceptedCount = 0;
@@ -163,6 +180,32 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			}
 		}
 
+		async Task CompleteCopyAfterDispatchAsync()
+		{
+			try
+			{
+				await dispatchBlock.Completion.ConfigureAwait( false );
+				copyBlock.Complete();
+			}
+			catch( OperationCanceledException ) when( token.IsCancellationRequested )
+			{
+			}
+			catch( Exception ex )
+			{
+				RecordFailure( ex );
+				( (IDataflowBlock)copyBlock ).Fault( ex );
+				lifetime.Cancel();
+			}
+		}
+
+		void CompleteBranch( CopyRequest request )
+		{
+			if( request.CompleteBranch() )
+			{
+				ReportCompleted();
+			}
+		}
+
 		void RecordFailure( Exception ex ) =>
 			// 最初の例外をキャプチャし、監視タスク側の例外に上書きされないようにする。
 			Interlocked.CompareExchange( ref failure, ExceptionDispatchInfo.Capture( ex ), null );
@@ -198,25 +241,18 @@ public class DataflowUniqueCopyFile : IUniqueCopyFile
 			progress.Report( totalCount );
 		}
 
-		// 同期I/OやWIC処理をスレッドプールへ移し、処理種別ごとの上限内で並行させる。
-		async Task RunLimitedAsync( SemaphoreSlim limit, Action action )
-		{
-			await limit.WaitAsync( token ).ConfigureAwait( false );
-			try
-			{
-				await Task.Run( action, token ).ConfigureAwait( false );
-			}
-			finally
-			{
-				limit.Release();
-			}
-		}
 	}
 
 	private sealed class CopyRequest( string sourcePath, string destinationPath, bool requiresCopy )
 	{
+		private int _remainingBranches = 2;
+
 		public string SourcePath { get; } = sourcePath;
 		public string DestinationPath { get; } = destinationPath;
 		public bool RequiresCopy { get; } = requiresCopy;
+
+		public bool CompleteBranch() => Interlocked.Decrement( ref _remainingBranches ) == 0;
 	}
+
+	private sealed record ThumbnailWork( CopyRequest Request, System.Windows.Media.Imaging.BitmapSource Bitmap );
 }
