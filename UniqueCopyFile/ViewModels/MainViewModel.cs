@@ -50,6 +50,7 @@ public partial class MainViewModel : ObservableObject
 		new(ScanMode.SingleThread, "UIスレッド・DoEvents", "UIスレッドで逐次処理を行い、DoEvents で UI を更新します。"),
 		new(ScanMode.TaskRun, "Task.Run", "Task.Run で逐次処理を行い、UI スレッドに結果を通知します。"),
 		new(ScanMode.Parallel, "Parallel.For", "Parallel.For で並列処理を行い、UI スレッドに結果を通知します。"),
+		new(ScanMode.SimpleDataflow, "SimpleDataFlow", "Dataflow で単純なパイプライン処理を行い、UI スレッドに結果を通知します。"),
 		new(ScanMode.Dataflow, "DataFlow", "Dataflow で有界パイプライン処理を行い、UI スレッドに結果を通知します。")
 	];
 
@@ -92,6 +93,7 @@ public partial class MainViewModel : ObservableObject
 				ScanMode.SingleThread => new SingleThreadUniqueCopyFile(),
 				ScanMode.TaskRun => new TaskRunUniqueCopyFile(),
 				ScanMode.Parallel => new ParallelUniqueCopyFile(),
+				ScanMode.SimpleDataflow => new SimpleDataflowUniqueCopyFile(),
 				ScanMode.Dataflow => new DataflowUniqueCopyFile(),
 				_ => throw new NotImplementedException()
 			};
@@ -142,7 +144,7 @@ public partial class MainViewModel : ObservableObject
 		StartCommand.Cancel();
 	}
 
-	public enum ScanMode { SingleThread, TaskRun, Parallel, Dataflow }
+	public enum ScanMode { SingleThread, TaskRun, Parallel, SimpleDataflow, Dataflow }
 
 	public sealed record ModeOption( ScanMode Mode, string Label, string Description );
 }
