@@ -43,7 +43,8 @@
         </TextBlock>
       </Label>
     </Grid>
-    <Grid Grid.Row="8" ColumnDefinitions="auto,*,auto">
+    <Grid Grid.Row="8" ColumnDefinitions="auto,*,auto" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
+          d:Visibility="Visible">
       <Label Grid.Column="0">
         <TextBlock>
           <Run Text="予想残作業時間:" />

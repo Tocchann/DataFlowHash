@@ -29,6 +29,7 @@ public partial class MainViewModel : ObservableObject
 	[NotifyCanExecuteChangedFor( nameof( StartCommand ) )]
 	[NotifyCanExecuteChangedFor( nameof( BrowseCommand ) )]
 	[NotifyCanExecuteChangedFor( nameof( CancelCommand ) )]
+	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial bool IsBusy { get; set; }
 
 	public bool CanConfigure => !IsBusy;
@@ -77,10 +78,14 @@ public partial class MainViewModel : ObservableObject
 	public partial TimeSpan ElapsedTime { get; set; }
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial TimeSpan ExpectedTime { get; set; }
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial DateTime ExpectedEndTime { get; set; }
+
+	public bool IsExpectedTimeVisible => ExpectedTime > TimeSpan.Zero && ExpectedEndTime > DateTime.MinValue && IsBusy;
 
 	[RelayCommand( CanExecute = nameof( CanStart ), IncludeCancelCommand = true )]
 	private async Task StartAsync( CancellationToken token )
