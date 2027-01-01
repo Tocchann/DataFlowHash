@@ -72,26 +72,33 @@ public partial class MainViewModel : ObservableObject
 	public partial long ProgressValue { get; set; }
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial long ProgressMaximum { get; set; }
 
 	[ObservableProperty]
 	public partial TimeSpan ElapsedTime { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial TimeSpan ExpectedTime { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor( nameof( IsExpectedTimeVisible ) )]
 	public partial DateTime ExpectedEndTime { get; set; }
 
-	public bool IsExpectedTimeVisible => ExpectedTime > TimeSpan.Zero && ExpectedEndTime > DateTime.MinValue && IsBusy;
+	public bool IsExpectedTimeVisible => ProgressMaximum != 0 && IsBusy;
 
 	[RelayCommand( CanExecute = nameof( CanStart ), IncludeCancelCommand = true )]
 	private async Task StartAsync( CancellationToken token )
 	{
 		try
 		{
+			var startTime = DateTime.Now;
+			ElapsedTime = TimeSpan.Zero;
+			ExpectedTime = TimeSpan.Zero;
+			ExpectedEndTime = DateTime.MinValue;
+			IsIndeterminate = true;
+			ProgressValue = 0;
+			ProgressMaximum = 0;
+			int progressValue = 0;
 			IsBusy = true;
 			IUniqueCopyFile duplicateFinder = SelectedMode.Mode switch
 			{
@@ -102,14 +109,6 @@ public partial class MainViewModel : ObservableObject
 				ScanMode.Dataflow => new DataflowUniqueCopyFile(),
 				_ => throw new NotImplementedException()
 			};
-			var startTime = DateTime.Now;
-			ElapsedTime = TimeSpan.Zero;
-			ExpectedTime = TimeSpan.Zero;
-			ExpectedEndTime = DateTime.MinValue;
-			IsIndeterminate = true;
-			ProgressValue = 0;
-			ProgressMaximum = 0;
-			int progressValue = 0;
 			var progress = new Progress<int>( report =>
 			{
 				progressValue++;
@@ -141,6 +140,7 @@ public partial class MainViewModel : ObservableObject
 		finally
 		{
 			IsBusy = false;
+			IsIndeterminate = false;
 		}
 	}
 	[RelayCommand(CanExecute = nameof( IsBusy ) )]

@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:UniqueCopyFile.Views"
         xmlns:vm="clr-namespace:UniqueCopyFile.ViewModels"
         mc:Ignorable="d"
-        Title="重複ファイル検出 サンプル"
+        Title="重複除外コピー サンプル"
         Width="460" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
   <Window.DataContext>
     <vm:MainViewModel />
@@ -43,7 +43,7 @@
         </TextBlock>
       </Label>
     </Grid>
-    <Grid Grid.Row="8" ColumnDefinitions="auto,*,auto" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
+    <Grid Grid.Row="8" ColumnDefinitions="auto,*,auto" Visibility="{Binding IsExpectedTimeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
           d:Visibility="Visible">
       <Label Grid.Column="0">
         <TextBlock>
